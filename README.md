@@ -6,10 +6,6 @@ A small Zigbee board that reads a 4-20 mA level probe and reports a tank's level
 
 I built it to watch the hydrogen peroxide tank that treats the sulfur in our well water. It works with any two-wire 4-20 mA probe, so the depth range is whatever probe you buy.
 
-## Status
-
-Rev 1.0 is built and running. Five boards were assembled by JLCPCB in December 2026, and one has been reporting a tank level in Home Assistant since December 22, 2026.
-
 ## What it does
 
 - Reads a two-wire 4-20 mA sensor through a 100 ohm 0.1% shunt and a 16-bit ADS1115
@@ -49,7 +45,7 @@ The first case was a plain box with a screwed-on lid. The second has a snap-on l
 
 ## In Home Assistant
 
-![Propane and peroxide tanks on one Home Assistant page](docs/images/home-assistant-tanks.png)
+![My Home Assistant page](docs/images/home-assistant-tanks.png)
 
 ## How it was designed
 
