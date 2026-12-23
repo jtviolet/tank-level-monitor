@@ -1,0 +1,74 @@
+partdown 2
+part "Sensor board" {
+  bought
+  designation "Tank level monitor board rev 1.0 (the one you have)"
+  // rough: weight is a guess
+  mass 22 g
+  color "#2f7d4f"
+
+  // The 60 x 45 mm board, connector edge at y = 0, antenna edge at y = 45
+  sketch board_plan on xy { pcb = rect(60, 45, center: [0, 22.5], corner: 2) }
+  pcb = extrude(board_plan, 1.6)
+  // The two mounting holes that take screws in this case
+  mount_holes = hole(pcb.end, at: [[26.5, 41.5], [-26.5, 3.5]], d: 3.2)
+  // The other two drop over the tray's locating pegs
+  peg_holes = hole(pcb.end, at: [[-26.5, 41.5], [26.5, 3.5]], d: 3.2)
+
+  // ESP32-H2 module, antenna toward the top edge
+  sketch module_plan on xy(1.6) { can = rect(13.2, 16.6, center: [0, 36.7]) }
+  module = extrude(module_plan, 2.4)
+  color module "#c4c7cc"
+
+  // DC barrel jack, mouth just past the connector edge
+  sketch jack_plan on xy(1.6) { jack_body = rect(9, 14.5, center: [-18, 7.05]) }
+  jack_low = extrude(jack_plan, 6.6)
+  sketch jack_front_plan on xy(1.6) { jack_nose = rect(9, 3.5, center: [-18, 1.55]) }
+  jack_front = extrude(jack_front_plan, 11)
+  frame jack_mouth = place(origin: [-18, -0.2, 6.95], z: [0, -1, 0], x: [1, 0, 0])
+  jack_bore = hole(jack_mouth, at: [0, 0], d: 6.3, depth: 9)
+  color jack_low "#2a2a2c"
+  color jack_front "#2a2a2c"
+
+  // rough: sensor screw terminal drawn at 13.85 mm tall; the fitted one may be nearer 10
+  sketch terminal_plan on xy(1.6) { block = rect(10.16, 9.8, center: [8.04, 5.1]) }
+  terminal = extrude(terminal_plan, 13.85)
+  frame wire_side = place(origin: [8.04, 0.2, 4.6], z: [0, -1, 0], x: [1, 0, 0])
+  wire_entries = hole(wire_side, at: [[-2.54, 0], [2.54, 0]], d: 3, depth: 5)
+  terminal_screws = hole(terminal.end, at: [[5.5, 5.1], [10.58, 5.1]], d: 3.4, depth: 3)
+  color terminal "#3f8f4a"
+
+  // USB-C socket, overhanging the right edge by 0.8 mm
+  sketch usb_plan on yz(23.49) { shell = rect(8.94, 3.2, center: [18.95, 3.2], corner: 1.5) }
+  usb = extrude(usb_plan, 7.3)
+  sketch usb_mouth_plan on yz(30.79) { mouth = rect(8.3, 2.56, center: [18.95, 3.2], corner: 1.2) }
+  usb_mouth = cut(usb_mouth_plan, depth: 5)
+  color usb "#c4c7cc"
+
+  // The three indicator LEDs: 24 V, 3.3 V and status
+  sketch led_red_plan on xy(1.6) { red = rect(1.6, 0.8, center: [23.8, 36]) }
+  led_red = extrude(led_red_plan, 0.6)
+  color led_red "#e5483a"
+  sketch led_green_plan on xy(1.6) { green = rect(1.6, 0.8, center: [23.8, 33]) }
+  led_green = extrude(led_green_plan, 0.6)
+  color led_green "#3fbf5a"
+  sketch led_blue_plan on xy(1.6) { blue = rect(1.6, 0.8, center: [23.8, 30]) }
+  led_blue = extrude(led_blue_plan, 0.6)
+  color led_blue "#3a7be5"
+
+  // Reset and pair buttons
+  sketch button_plan on xy(1.6) { caps = rect(5.1, 5.1, center: [-23.5, 34.8]) + rect(5.1, 5.1, center: [14, 34.8]) }
+  buttons = extrude(button_plan, 1.5)
+  color buttons "#d9d9d6"
+  // Inductor of the 24 V to 3.3 V converter
+  sketch inductor_plan on xy(1.6) { coil = rect(4, 4, center: [-10.8, 24.7], corner: 0.6) }
+  inductor = extrude(inductor_plan, 3)
+  color inductor "#3a3a3d"
+
+  // rough: solder pins of the jack and the terminal, standing about 2 mm proud of the back
+  sketch pin_plan on xy { pins = repeat(rect(3, 1.5), at: [[-18, 13.5], [-18, 7.5], [-22.7, 10.5], [-13.3, 10.5], [5.5, 4.8], [10.58, 4.8]]) }
+  pins = extrude(pin_plan, 2.2, down: true)
+  color pins "#c4c7cc"
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame screw_seats = axis(mount_holes, at: pcb.end)
+}

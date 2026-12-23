@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tank level monitor board tour</title>
+<meta name="claude:search" content="An interactive tour of a custom circuit board that reads a 4 to 20 mA tank level sensor and reports it over Zigbee. Step through sixteen stops: each one lights up a group of parts on an isometric drawing of the board and explains what they are, what they do and why they were needed, with optional spoken narration. Click any part on the drawing to jump to its explanation. A hardware explainer, guided teardown or component walkthrough.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: a lab-bench sheet. Cool paper, ink text, solder-mask green for actions, amber "probe light" for whatever is being explained.
+   Layout: board drawing left, explanation right, transport bar along the bottom. Single light theme by choice. */
+:root{--paper:#F4F6F5;--stage:#ECEFED;--card:#FFFFFF;--ink:#17211C;--muted:#56645D;--line:#D2D9D5;--mask:#176B3C;--mask-ink:#0F4E2B;--probe:#D98A0B;--probe-soft:#FBEED2;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:400 16px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--mask);outline-offset:2px}
+.app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+@media (max-width:880px){html,body{height:auto}.app{height:auto;min-height:100vh}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top .id{display:flex;flex-direction:column;gap:2px;min-width:0}
+.top .spec{font:500 12px/1.3 var(--mono);letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
+.top h1{margin:0;font:600 20px/1.25 var(--sans);text-wrap:balance}
+.switch{display:inline-flex;align-items:center;gap:10px;padding:8px 14px 8px 10px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+.switch .track{width:38px;height:22px;border-radius:999px;background:#B9C3BE;position:relative;transition:background .18s}
+.switch .thumb{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .18s}
+.switch[aria-checked="true"] .track{background:var(--mask)}
+.switch[aria-checked="true"] .thumb{transform:translateX(16px)}
+.switch .lbl{font-weight:500}
+.switch .state{font:500 13px var(--mono);color:var(--muted);min-width:2.2em}
+</style>
+<header class="top">
+  <div class="id">
+    <span class="spec">Rev 1.0 · ESP32-H2 Zigbee · 4–20 mA loop</span>
+    <h1>Tank level monitor board tour</h1>
+  </div>
+  <button class="switch" id="narration" type="button" role="switch" aria-checked="true">
+    <span class="track"><span class="thumb"></span></span>
+    <span class="lbl">Narration</span><span class="state" id="narrationState">On</span>
+  </button>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);gap:0;min-height:0}
+.stage{position:relative;background:var(--stage);display:grid;place-items:center;min-height:0;min-width:0;padding:8px;overflow:hidden}
+.stage canvas,.stage img{display:block;max-width:100%;max-height:100%;width:auto;height:auto}
+.stage canvas{cursor:default;transition:transform .65s cubic-bezier(.2,.7,.2,1);will-change:transform}
+.stage canvas.hit{cursor:pointer}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font:500 13px/1.3 var(--sans);padding:6px 9px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-140%);z-index:3}
+.tip b{font:500 12px var(--mono);color:#FFD27A;margin-right:6px}
+.stage .notes{position:absolute;left:16px;bottom:12px;right:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.chip{background:var(--probe-soft);color:#6B4300;border:1px solid #EBCF94;padding:3px 9px;border-radius:999px;font-weight:500}
+.panel{border-left:1px solid var(--line);background:var(--card);padding:22px 24px 24px;overflow-y:auto;min-height:0}
+.eyebrow{display:flex;gap:10px;align-items:baseline;font:500 12px/1.3 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.eyebrow .kick{color:var(--mask-ink);background:#E3F0E8;padding:2px 8px;border-radius:4px}
+.panel h2{margin:10px 0 10px;font:600 26px/1.2 var(--sans);text-wrap:balance}
+.panel p{margin:0 0 12px;max-width:62ch}
+.parts{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.parts button{width:100%;text-align:left;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;padding:10px 12px;background:var(--paper);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:6px;transition:background .12s,border-color .12s}
+.parts button:hover,.parts button:focus-visible,.parts button.on{background:var(--probe-soft);border-color:#EBCF94;border-left-color:var(--probe)}
+.refs{display:flex;flex-direction:column;gap:3px;min-width:3.6em}
+.refs span{font:500 13px/1.35 var(--mono);color:var(--mask-ink)}
+.parts .name{font-weight:600;display:block}
+.parts .role{color:var(--muted);display:block;font-size:15px}
+.sections{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sections button{width:100%;text-align:left;padding:10px 12px;background:var(--paper);border:1px solid var(--line);border-radius:6px}
+.sections button:hover{border-color:var(--mask)}
+.sections b{display:block;font-weight:600}
+.sections span{color:var(--muted);font-size:14px}
+.howto{margin-top:16px;color:var(--muted);font-size:14px}
+@media (max-width:880px){.main{grid-template-columns:1fr}.panel{border-left:0;border-top:1px solid var(--line);overflow:visible}.sections{grid-template-columns:1fr}.panel{padding-bottom:32px}}
+</style>
+<main class="main">
+  <section class="stage" id="stage" aria-label="Drawing of the circuit board">
+    <img id="still" src="img/board.webp" width="2022" height="1325" alt="Isometric drawing of the tank level monitor circuit board">
+    <canvas id="board" width="2022" height="1325" hidden></canvas>
+    <div class="tip" id="tip" hidden></div>
+    <div class="notes"><span class="chip" id="ghostNote" hidden>Sensor terminal shown see-through</span><span id="stageNote">Click any part to jump to its explanation. Drawing rebuilt from the design's placement data; copper traces are not shown.</span></div>
+  </section>
+  <aside class="panel" id="panel" aria-live="polite">
+    <div class="eyebrow"><span class="kick" id="kick">Overview</span><span id="count">Step 1 of 16</span></div>
+    <h2 id="title">What this board does</h2>
+    <div id="body"><p>This board measures how full your peroxide tank is and reports it to Home Assistant over Zigbee.</p><p>A level sensor in the tank draws between 4 and 20 mA depending on depth. The board powers that sensor from 24 V, measures the current precisely, and sends the result by radio. The tour follows the power first, then the sensor signal.</p></div>
+    <ul class="parts" id="parts"></ul>
+    <ul class="sections" id="sections"></ul>
+    <p class="howto" id="howto">Press Next or use the arrow keys to move through the 16 stops. Each stop lights up the parts it covers and reads the explanation aloud while Narration is on.</p>
+  </aside>
+</main>
+
+<style>
+.bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;padding:12px 24px;border-top:1px solid var(--line);background:var(--card)}
+.audio{display:flex;align-items:center;gap:10px;min-width:0}
+.round{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--paper);display:grid;place-items:center;flex:none}
+.round:hover{border-color:var(--mask)}
+.round svg{width:16px;height:16px;fill:var(--ink)}
+.audio .meter{width:120px;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.audio .meter i{display:block;height:100%;width:0;background:var(--probe)}
+.audio .time{font:400 12px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums;min-width:5.5em}
+.audio.off .meter,.audio.off .time{opacity:.4}
+.rail{display:flex;gap:10px;align-items:flex-end;justify-content:center;min-width:0;flex-wrap:wrap}
+.grp{display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+.grp>span{font:500 11px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.grp>div{display:flex;gap:4px}
+.dot{width:26px;height:10px;border-radius:3px;border:0;background:var(--line);padding:0}
+.dot:hover{background:#A9B5AF}
+.dot.done{background:#8DB9A0}
+.dot.now{background:var(--probe)}
+.steps{display:flex;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:8px;border:1px solid var(--line);background:var(--paper);font-weight:500}
+.btn svg{width:14px;height:14px;fill:currentColor}
+.btn.primary{background:var(--mask);border-color:var(--mask);color:#fff}
+.btn.primary:hover{background:var(--mask-ink)}
+.btn:disabled{opacity:.4;cursor:default}
+@media (max-width:880px){.bar{grid-template-columns:1fr auto;position:sticky;bottom:0;padding:10px 16px}.rail{display:none}.audio .meter{width:70px}}
+</style>
+<footer class="bar">
+  <div class="audio" id="audioBox">
+    <button class="round" id="play" type="button" aria-label="Play narration for this step">
+      <svg viewBox="0 0 16 16" id="playIcon"><path d="M4 2.5v11l9-5.5z"/></svg>
+    </button>
+    <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+    <span class="time" id="time">0:00</span>
+  </div>
+  <nav class="rail" id="rail" aria-label="Tour steps"></nav>
+  <div class="steps">
+    <button class="btn" id="prev" type="button"><svg viewBox="0 0 16 16"><path d="M10.5 2 4.5 8l6 6 1.4-1.4L7.3 8l4.6-4.6z"/></svg>Back</button>
+    <button class="btn primary" id="next" type="button"><span id="nextLabel">Next</span><svg viewBox="0 0 16 16"><path d="M5.5 2 4.1 3.4 8.7 8l-4.6 4.6L5.5 14l6-6z"/></svg></button>
+  </div>
+</footer>
+</div>
+
+<script>
+// ---- tour content: one entry per stop. comps: null means the whole board is lit.
+const STEPS = [
+ {
+  "id": "overview",
+  "kicker": "Overview",
+  "title": "What this board does",
+  "comps": null,
+  "ghost": false,
+  "body": [
+   "This board measures how full your peroxide tank is and reports it to Home Assistant over Zigbee.",
+   "A level sensor in the tank draws between 4 and 20 mA depending on depth. The board powers that sensor from 24 V, measures the current precisely, and sends the result by radio. The tour follows the power first, then the sensor signal."
+  ],
+  "parts": []
+ },
+ {
+  "id": "power-in",
+  "kicker": "Power",
+  "title": "Power in",
+  "comps": [
+   "J1",
+   "J2"
+  ],
+  "ghost": false,
+  "body": [
+   "Everything starts at the barrel jack. It takes 24 V DC from a wall adapter, centre pin positive.",
+   "24 V was chosen because the level sensor is powered through its own two signal wires and needs that much to work. Every other voltage on the board is made from this one."
+  ],
+  "parts": [
+   {
+    "refs": [
+     "J1"
+    ],
+    "name": "DC barrel jack, 5.5 × 2.1 mm",
+    "role": "Where the 24 V adapter plugs in."
+   },
+   {
+    "refs": [
+     "J2"
+    ],
+    "name": "Screw terminal footprint, not fitted",
+    "role": "Spare pads wired in parallel with the jack, for bare-wire power if you ever want it."
+   }
+  ]
+ },
+ {
+  "id": "input-protection",
+  "kicker": "Power",
+  "title": "Input protection",
+  "comps": [
+   "F1",
+   "D1",
+   "D2",
+   "C1"
+  ],
+  "ghost": true,
+  "body": [
+   "Four parts sit between the jack and everything else. They are there so that a wrong adapter, a reversed plug or a voltage spike can't destroy the board.",
+   "The green sensor terminal is drawn see-through in this step because these parts sit directly behind it."
+  ],
+  "parts": [
+   {
+    "refs": [
+     "F1"
+    ],
+    "name": "Resettable fuse, 0.5 A",
+    "role": "Cuts the current if the board draws too much, then recovers by itself once it cools."
+   },
+   {
+    "refs": [
+     "D1"
+    ],
+    "name": "Schottky diode, SS34",
+    "role": "Lets current flow one way only, so a reversed plug does nothing. Costs about 0.4 V."
+   },
+   {
+    "refs": [
+     "D2"
+    ],
+    "name": "TVS diode, SMAJ28A",
+    "role": "Idle in normal use. Absorbs voltage spikes above its 28 V rating."
+   },
+   {
+    "refs": [
+     "C1"
+    ],
+    "name": "Capacitor, 10 µF 50 V",
+    "role": "A small reservoir that steadies the protected 24 V rail."
+   }
+  ]
+ },
+ {
+  "id": "buck-converter",
+  "kicker": "Power",
+  "title": "5 V switching converter",
+  "comps": [
+   "U3",
+   "L1",
+   "C2",
+   "C3",
+   "C4",
+   "R10",
+   "C5",
+   "C6"
+  ],
+  "ghost": false,
+  "body": [
+   "The radio and logic need far less than 24 V. This group steps it down to 5 V by switching the supply on and off very quickly and smoothing the result.",
+   "A simple regulator dropping 24 V straight to 3.3 V would turn about 86% of the power into heat. A switching converter wastes far less, so nothing on the board runs hot."
+  ],
+  "parts": [
+   {
+    "refs": [
+     "U3"
+    ],
+    "name": "Buck converter chip, AP63205",
+    "role": "The fast switch and its control circuit. Fixed 5 V output, up to 2 A."
+   },
+   {
+    "refs": [
+     "L1"
+    ],
+    "name": "Inductor, 6.8 µH, marked 6R8",
+    "role": "Stores energy between pulses and turns them into a steady current."
+   },
+   {
+    "refs": [
+     "C2",
+     "C3"
+    ],
+    "name": "Input capacitors, 10 µF and 100 nF",
+    "role": "Supply the short, sharp pulses of current the switch draws."
+   },
+   {
+    "refs": [
+     "C4"
+    ],
+    "name": "Bootstrap capacitor, 100 nF",
+    "role": "Gives the chip the extra voltage it needs to drive its internal switch."
+   },
+   {
+    "refs": [
+     "R10"
+    ],
+    "name": "Resistor, 100 kΩ",
+    "role": "Holds the enable pin high so the converter starts whenever 24 V is present."
+   },
+   {
+    "refs": [
+     "C5",
+     "C6"
+    ],
+    "name": "Output capacitors, 22 µF each",
+    "role": "Smooth the 5 V output."
+   }
+  ]
+ },
+ {
+  "id": "power-oring",
+  "kicker": "Power",
+  "title": "Two power sources, one rail",
+  "comps": [
+   "D3",
+   "D4"
+  ],
+  "ghost": false,
+  "body": [
+   "The board can be powered two ways: 5 V from the converter you just saw, or 5 V from the USB port. These two diodes join them.",
+   "Each diode passes its own supply forward and blocks the other from flowing backwards. You can load firmware over USB with the 24 V adapter plugged in or not, and neither source can push current into the other."
+  ],
+  "parts": [
+   {
+    "refs": [
+     "D3"
+    ],
+    "name": "Schottky diode, B5819W",
+    "role": "Passes 5 V from the switching converter."
+   },
+   {
+    "refs": [
+     "D4"
+    ],
+    "name": "Schottky diode, B5819W",
+    "role": "Passes 5 V from the USB port."
+   }
+  ]
+ },
+ {
+  "id": "regulator-3v3",
+  "kicker": "Power",
+  "title": "3.3 V regulator",
+  "comps": [
+   "U4",
+   "C7",
+   "C8"
+  ],
+  "ghost": false,
+  "body": [
+   "The processor and the measurement chip both run on 3.3 V. This small regulator makes it from the combined 5 V rail.",
+   "A linear regulator is used here on purpose. It is electrically quiet, which keeps switching noise from the previous stage away from the radio and the measurement."
+  ],
+  "parts": [
+   {
+    "refs": [
+     "U4"
+    ],
+    "name": "Linear regulator, ME6211, 3.3 V",
+    "role": "Turns roughly 5 V into a clean 3.3 V, up to 500 mA."
+   },
+   {
+    "refs": [
+     "C7"
+    ],
+    "name": "Capacitor, 10 µF",
+    "role": "Input reservoir for the regulator."
+   },
+   {
+    "refs": [
+     "C8"
+    ],
+    "name": "Capacitor, 10 µF",
+    "role": "Keeps the 3.3 V output stable."
+   }
+  ]
+ },
+ {
+  "id": "processor",
+  "kicker": "Processor",
+  "title": "Processor and radio",
+  "comps": [
+   "U1",
+   "C9",
+   "C10",
+   "ANT"
+  ],
+  "ghost": false,
+  "body": [
+   "This module is the brain. It holds the processor, 4 MB of memory for the firmware, and the Zigbee radio with its antenna.",
+   "It runs ESPHome: it asks the measurement chip for a reading, works out the tank level, and reports it over Zigbee. Because it is always powered it also relays for other Zigbee devices, which strengthens the mesh in the basement."
+  ],
+  "parts": [
+   {
+    "refs": [
+     "U1"
+    ],
+    "name": "ESP32-H2-MINI-1 module",
+    "role": "Processor plus Zigbee, Thread and Bluetooth LE radio, with the antenna printed on its own small board."
+   },
+   {
+    "refs": [
+     "C9",
+     "C10"
+    ],
+    "name": "Capacitors, 10 µF and 100 nF",
+    "role": "Sit next to the module's power pin and supply the bursts of current the radio draws when it transmits."
+   },
+   {
+    "refs": [
+     "ANT"
+    ],
+    "name": "Antenna keep-out strip",
+    "role": "The darker band along the edge has no copper on either side. Metal near the antenna would block its signal."
+   }
+  ]
+ },
+ {
+  "id": "buttons",
+  "kicker": "Processor",
+  "title": "Reset and pairing buttons",
+  "comps": [
+   "SW1",
+   "R7",
+   "C11",
+   "SW2",
+   "R8",
+   "R9"
+  ],
+  "ghost": false,
+  "body": [
+   "Two buttons control the processor. RESET restarts it. BOOT / PAIR does two jobs: held while the board restarts, it puts the processor into firmware-loading mode; held for five seconds in normal use, it makes the board leave the Zigbee network and pair again.",
+   "The resistors hold each pin at a definite level when nothing is pressed, so the processor never sees an undefined input."
+  ],
+  "parts": [
+   {
+    "refs": [
+     "SW1"
+    ],
+    "name": "Push button, RESET",
+    "role": "Pulls the processor's enable pin to ground to restart it."
+   },
+   {
+    "refs": [
+     "R7",
+     "C11"
+    ],
+    "name": "10 kΩ resistor and 1 µF capacitor",
+    "role": "Delay the enable pin slightly at power-up so the processor starts cleanly."
+   },
+   {
+    "refs": [
+     "SW2"
+    ],
+    "name": "Push button, BOOT / PAIR",
+    "role": "Wired to GPIO9. Firmware-loading mode at start-up, re-pairing in normal use."
+   },
+   {
+    "refs": [
+     "R8"
+    ],
+    "name": "Resistor, 10 kΩ",
+    "role": "Holds GPIO9 high until the button is pressed."
+   },
+   {
+    "refs": [
+     "R9"
+    ],
+    "name": "Resistor, 10 kΩ",
+    "role": "Holds GPIO8 high, which the processor requires before it will enter firmware-loading mode."
+   }
+  ]
+ },
+ {
+  "id": "usb",
+  "kicker": "Processor",
+  "title": "USB-C port",
+  "comps": [
+   "J4",
+   "R5",
+   "R6",
+   "C14"
+  ],
+  "ghost": false,
+  "body": [
+   "The USB-C port is how firmware gets onto the board and how you read its log. It connects straight to the processor's built-in USB, so no extra converter chip is needed.",
+   "It matters more than usual on this board. The firmware is Zigbee-only, with no Wi-Fi, so updates can't be sent over the air."
+  ],
+  "parts": [
+   {
+    "refs": [
+     "J4"
+    ],
+    "name": "USB-C socket",
+    "role": "Firmware loading, log output, and 5 V power for bench testing."
+   },
+   {
+    "refs": [
+     "R5",
+     "R6"
+    ],
+    "name": "Resistors, 5.1 kΩ",
+    "role": "Tell a USB-C charger or computer that a device is attached, so it switches on 5 V. Without them a C-to-C cable supplies nothing."
+   },
+   {
+    "refs": [
+     "C14"
+    ],
+    "name": "Capacitor, 1 µF",
+    "role": "Filters the incoming USB 5 V."
+   }
+  ]
+ },
+ {
+  "id": "sensor-terminal",
+  "kicker": "Sensor",
+  "title": "Sensor terminal",
+  "comps": [
+   "J3"
+  ],
+  "ghost": false,
+  "body": [
+   "The level sensor connects here with two wires. One terminal sends 24 V out to the sensor. The other brings the sensor's current back.",
+   "The sensor itself controls how much current flows: 4 mA at zero depth, rising to 20 mA at its full range. Sending the reading as a current means cable length and electrical noise barely affect it, and a broken wire shows up clearly as no current at all."
+  ],
+  "parts": [
+   {
+    "refs": [
+     "J3"
+    ],
+    "name": "Screw terminal, 2-way",
+    "role": "Facing the wire openings, the left terminal is +24V_SENS, the feed to the sensor. The right one is SENS_IN, the return."
+   }
+  ]
+ },
+ {
+  "id": "shunt",
+  "kicker": "Sensor",
+  "title": "Turning current into a voltage",
+  "comps": [
+   "R1",
+   "F2",
+   "D5"
+  ],
+  "ghost": true,
+  "body": [
+   "A chip can't measure current directly, so the returning sensor current is passed through a precise 100 Ω resistor. Ohm's law turns 4 to 20 mA into 0.4 to 2.0 V.",
+   "The other two parts protect the loop. If the sensor cable is ever shorted, the fuse limits the current and the diode holds the voltage across the resistor at a safe level until the fuse opens."
+  ],
+  "parts": [
+   {
+    "refs": [
+     "R1"
+    ],
+    "name": "Shunt resistor, 100 Ω, 0.1%",
+    "role": "Converts the sensor current to a voltage. It is the most precise part on the board, because any error here is an error in the tank level."
+   },
+   {
+    "refs": [
+     "F2"
+    ],
+    "name": "Resettable fuse, 50 mA",
+    "role": "In the 24 V feed to the sensor. Limits the current if the cable is shorted."
+   },
+   {
+    "refs": [
+     "D5"
+    ],
+    "name": "TVS diode, SMAJ10A",
+    "role": "Across the shunt. Clamps the voltage during a fault and stays idle in normal use."
+   }
+  ]
+ },
+ {
+  "id": "input-filter",
+  "kicker": "Sensor",
+  "title": "Protecting and cleaning the signal",
+  "comps": [
+   "R2",
+   "C13",
+   "D6"
+  ],
+  "ghost": false,
+  "body": [
+   "Before the voltage reaches the measurement chip it passes through three small parts.",
+   "Together they do two things. They smooth out electrical noise so the reading is steady. And they make sure that even a wiring fault on the sensor side can't push the chip's input outside its safe range."
+  ],
+  "parts": [
+   {
+    "refs": [
+     "R2"
+    ],
+    "name": "Resistor, 2.2 kΩ",
+    "role": "In series with the signal. Limits the current that could reach the chip during a fault."
+   },
+   {
+    "refs": [
+     "C13"
+    ],
+    "name": "Capacitor, 100 nF",
+    "role": "With R2, forms a filter that removes noise above about 720 Hz."
+   },
+   {
+    "refs": [
+     "D6"
+    ],
+    "name": "Dual Schottky diode, BAT54S",
+    "role": "Holds the chip's input between 0 V and 3.3 V."
+   }
+  ]
+ },
+ {
+  "id": "adc",
+  "kicker": "Sensor",
+  "title": "Measurement chip",
+  "comps": [
+   "U2",
+   "C12",
+   "R3",
+   "R4"
+  ],
+  "ghost": false,
+  "body": [
+   "This chip converts the voltage into a number. It divides the sensor's 4 to 20 mA range into about 12,800 steps, far finer than the sensor's own accuracy.",
+   "The processor has a converter built in, but it is noisier and less precise. A dedicated chip gives a reading you can trust. It sends each result to the processor over a two-wire link called I²C."
+  ],
+  "parts": [
+   {
+    "refs": [
+     "U2"
+    ],
+    "name": "ADS1115, 16-bit converter",
+    "role": "Measures the voltage across the shunt and reports it digitally."
+   },
+   {
+    "refs": [
+     "C12"
+    ],
+    "name": "Capacitor, 100 nF",
+    "role": "Keeps the chip's own supply steady."
+   },
+   {
+    "refs": [
+     "R3",
+     "R4"
+    ],
+    "name": "Resistors, 4.7 kΩ",
+    "role": "Pull the two I²C lines up to 3.3 V, which that kind of link needs in order to work."
+   }
+  ]
+ },
+ {
+  "id": "status-lights",
+  "kicker": "Extras",
+  "title": "Status lights",
+  "comps": [
+   "LED1",
+   "R11",
+   "LED2",
+   "R12",
+   "LED3",
+   "R13"
+  ],
+  "ghost": false,
+  "body": [
+   "Three lights tell you what is working without reaching for a meter.",
+   "Red means 24 V is reaching the sensor terminal. Green means the 3.3 V logic supply is up. Blue is controlled by the firmware: it blinks while the board looks for a Zigbee network and stays on once it has joined. Each light has its own resistor, which sets the brightness and stops the light burning out."
+  ],
+  "parts": [
+   {
+    "refs": [
+     "LED1",
+     "R11"
+    ],
+    "name": "Red LED with 10 kΩ resistor",
+    "role": "24 V present at the sensor output."
+   },
+   {
+    "refs": [
+     "LED2",
+     "R12"
+    ],
+    "name": "Green LED with 1 kΩ resistor",
+    "role": "3.3 V supply present."
+   },
+   {
+    "refs": [
+     "LED3",
+     "R13"
+    ],
+    "name": "Blue LED with 220 Ω resistor",
+    "role": "Status, driven by the processor on GPIO4."
+   }
+  ]
+ },
+ {
+  "id": "mounting",
+  "kicker": "Extras",
+  "title": "Mounting holes",
+  "comps": [
+   "H"
+  ],
+  "ghost": false,
+  "body": [
+   "Four 3.2 mm holes, one in each corner, take the M3 screws that hold the board on the standoffs in its printed case.",
+   "The holes have no metal plating and are kept clear of copper, so a screw can't short anything."
+  ],
+  "parts": [
+   {
+    "refs": [
+     "H"
+    ],
+    "name": "M3 mounting holes, four",
+    "role": "Fix the board inside the wall-mount case."
+   }
+  ]
+ },
+ {
+  "id": "whole-path",
+  "kicker": "Recap",
+  "title": "The whole path",
+  "comps": null,
+  "ghost": false,
+  "body": [
+   "Put together: 24 V comes in at the jack and through the protection parts. It feeds the sensor through the green terminal. The sensor lets 4 to 20 mA flow back, the shunt resistor turns that into a voltage, and the measurement chip turns the voltage into a number.",
+   "Meanwhile the switching converter and the 3.3 V regulator power the processor, which reads that number, converts it to a tank level, and reports it to Home Assistant over Zigbee."
+  ],
+  "parts": []
+ }
+];
+// ---- part names in the order used by the ID maps (pixel value / 4 = index)
+const COMPS = ["", "BOARD", "ANT", "J2", "H", "U1", "C9", "C10", "R7", "C11", "SW1", "SW2", "R8", "R9", "R11", "LED1", "R12", "LED2", "R13", "LED3", "J1", "F1", "D1", "D2", "C1", "U3", "C2", "C3", "R10", "C4", "L1", "C5", "C6", "D3", "D4", "C7", "U4", "C8", "J4", "R5", "R6", "C14", "F2", "J3", "R1", "D5", "R2", "C13", "D6", "U2", "C12", "R3", "R4"];
+const STAGE_RGB = [236, 239, 237];
+const W = 2022, H = 1325;
+
+const $ = id => document.getElementById(id);
+const state = { step: 0, narration: true };
+try { if (localStorage.getItem('tlm-tour-narration') === 'off') state.narration = false; } catch (e) {}
+
+// which step explains each part, and what the part is called
+const partInfo = {};
+STEPS.forEach((s, i) => s.parts.forEach(p => p.refs.forEach(r => { if (!partInfo[r]) partInfo[r] = { step: i, name: p.name }; })));
+
+// ---------------------------------------------------------------- drawing
+const canvas = $('board'), ctx = canvas.getContext('2d');
+const views = {};            // normal / seethrough: { bright, faded, ids }
+let ready = false, focus = null, focusTimer = 0, hoverRefs = null;
+
+function loadImage(src) {
+  return new Promise((ok, fail) => { const im = new Image(); im.onload = () => ok(im); im.onerror = fail; im.src = src; });
+}
+function pixels(im) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, W, H);
+  return x.getImageData(0, 0, W, H);
+}
+async function loadView(name, file) {
+  const [im, idIm] = await Promise.all([loadImage('img/' + file + '.webp'), loadImage('img/' + file + '-ids.png')]);
+  const bright = pixels(im), idPx = pixels(idIm).data;
+  const ids = new Uint8Array(W * H);
+  for (let i = 0; i < ids.length; i++) ids[i] = Math.round(idPx[i * 4] / 4);
+  // faded copy: parts that are not being explained go grey and sink towards the background
+  const faded = new Uint8ClampedArray(bright.data);
+  const [sr, sg, sb] = STAGE_RGB;
+  for (let i = 0; i < ids.length; i++) {
+    if (!ids[i]) continue;
+    const k = i * 4, r = faded[k], g = faded[k + 1], b = faded[k + 2], grey = 0.3 * r + 0.59 * g + 0.11 * b;
+    faded[k] = (r * 0.4 + grey * 0.6) * 0.52 + sr * 0.48;
+    faded[k + 1] = (g * 0.4 + grey * 0.6) * 0.52 + sg * 0.48;
+    faded[k + 2] = (b * 0.4 + grey * 0.6) * 0.52 + sb * 0.48;
+  }
+  views[name] = { bright: new Uint32Array(bright.data.buffer), faded: new Uint32Array(faded.buffer), ids, image: bright };
+}
+const out = ctx.createImageData(W, H), out32 = new Uint32Array(out.data.buffer);
+const maskCanvas = document.createElement('canvas'), glowCanvas = document.createElement('canvas');
+maskCanvas.width = glowCanvas.width = W; maskCanvas.height = glowCanvas.height = H;
+const maskCtx = maskCanvas.getContext('2d'), glowCtx = glowCanvas.getContext('2d');
+const maskData = maskCtx.createImageData(W, H), mask32 = new Uint32Array(maskData.data.buffer);
+const AMBER = (255 << 24) | (11 << 16) | (138 << 8) | 217;     // ABGR for #D98A0B
+
+// move in on the parts a step covers (not on single-part hover, which would make the view jump about)
+function frame() {
+  const refs = STEPS[state.step].comps;
+  if (!ready || !refs) { canvas.style.transform = 'none'; return; }
+  const lut = new Uint8Array(COMPS.length); refs.forEach(r => { const i = COMPS.indexOf(r); if (i > 0) lut[i] = 1; });
+  const ids = currentView().ids; let x0 = W, x1 = 0, y0 = H, y1 = 0;
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) if (lut[ids[i]]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < x0) { canvas.style.transform = 'none'; return; }
+  const s = Math.max(1, Math.min(2, W * 0.42 / (x1 - x0 + 1), H * 0.42 / (y1 - y0 + 1)));
+  const lim = (s - 1) * 50 + 6, clamp = v => Math.max(-lim, Math.min(lim, v));
+  const tx = clamp(-s * ((x0 + x1) / 2 / W - 0.5) * 100), ty = clamp(-s * ((y0 + y1) / 2 / H - 0.5) * 100);
+  canvas.style.transform = 'translate(' + tx.toFixed(2) + '%,' + ty.toFixed(2) + '%) scale(' + s.toFixed(3) + ')';
+}
+function currentView() { return views[STEPS[state.step].ghost ? 'seethrough' : 'normal']; }
+function litRefs() { return focus || hoverRefs || STEPS[state.step].comps; }
+
+function draw() {
+  if (!ready) return;
+  const v = currentView(), refs = litRefs();
+  if (!refs) { ctx.putImageData(v.image, 0, 0); return; }
+  const lut = new Uint8Array(COMPS.length);
+  refs.forEach(r => { const i = COMPS.indexOf(r); if (i > 0) lut[i] = 1; });
+  const ids = v.ids, b = v.bright, f = v.faded;
+  for (let i = 0; i < ids.length; i++) { const on = lut[ids[i]]; out32[i] = on ? b[i] : f[i]; mask32[i] = on ? AMBER : 0; }
+  ctx.putImageData(out, 0, 0);
+  // amber outline around the lit parts
+  maskCtx.putImageData(maskData, 0, 0);
+  glowCtx.globalCompositeOperation = 'source-over';
+  glowCtx.clearRect(0, 0, W, H);
+  glowCtx.shadowColor = '#D98A0B';
+  glowCtx.shadowBlur = 4; for (let n = 0; n < 3; n++) glowCtx.drawImage(maskCanvas, 0, 0);
+  glowCtx.shadowBlur = 18; glowCtx.drawImage(maskCanvas, 0, 0);
+  glowCtx.shadowBlur = 0; glowCtx.shadowColor = 'transparent';
+  glowCtx.globalCompositeOperation = 'destination-out';
+  glowCtx.drawImage(maskCanvas, 0, 0);
+  ctx.drawImage(glowCanvas, 0, 0);
+}
+let drawQueued = false;
+function requestDraw() { if (drawQueued) return; drawQueued = true; requestAnimationFrame(() => { drawQueued = false; draw(); }); }
+
+function partAt(ev) {
+  if (!ready) return null;
+  const r = canvas.getBoundingClientRect();
+  const x = Math.floor((ev.clientX - r.left) / r.width * W), y = Math.floor((ev.clientY - r.top) / r.height * H);
+  if (x < 0 || y < 0 || x >= W || y >= H) return null;
+  const ref = COMPS[currentView().ids[y * W + x]];
+  return partInfo[ref] ? ref : null;
+}
+canvas.addEventListener('mousemove', ev => {
+  const ref = partAt(ev), tip = $('tip');
+  canvas.classList.toggle('hit', !!ref);
+  if (!ref) { tip.hidden = true; return; }
+  const s = $('stage').getBoundingClientRect();
+  tip.replaceChildren(Object.assign(document.createElement('b'), { textContent: ref === 'H' ? 'H1–H4' : ref === 'ANT' ? 'Edge' : ref }), partInfo[ref].name);
+  tip.style.left = (ev.clientX - s.left) + 'px'; tip.style.top = (ev.clientY - s.top) + 'px'; tip.hidden = false;
+});
+canvas.addEventListener('mouseleave', () => { $('tip').hidden = true; canvas.classList.remove('hit'); });
+canvas.addEventListener('click', ev => {
+  const ref = partAt(ev); if (!ref) return;
+  go(partInfo[ref].step, true);
+  setFocus(STEPS[state.step].parts.find(p => p.refs.includes(ref)).refs);
+});
+function setFocus(refs) {
+  clearTimeout(focusTimer); focus = refs; markRows(); requestDraw();
+  focusTimer = setTimeout(() => { focus = null; markRows(); requestDraw(); }, 2200);
+}
+function markRows() {
+  document.querySelectorAll('#parts button').forEach(b => b.classList.toggle('on', !!focus && b.dataset.refs === focus.join(',')));
+}
+
+// ---------------------------------------------------------------- narration
+const audio = new Audio(); audio.preload = 'auto';
+let loadedFor = -1;
+const ICON = { play: 'M4 2.5v11l9-5.5z', pause: 'M3.5 2.5h3.2v11H3.5zm5.8 0h3.2v11H9.3z', replay: 'M8 3a5 5 0 1 0 4.9 6h-1.7A3.4 3.4 0 1 1 8 4.6v2L11.5 4 8 1.2z' };
+function clipFor(i) { return 'audio/' + String(i).padStart(2, '0') + '-' + STEPS[i].id + '.mp3'; }
+function fmt(t) { t = Math.max(0, Math.round(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
+function audioUi() {
+  const playing = !audio.paused && !audio.ended, ended = audio.ended && loadedFor === state.step;
+  $('playIcon').firstElementChild.setAttribute('d', playing ? ICON.pause : ended ? ICON.replay : ICON.play);
+  $('play').setAttribute('aria-label', playing ? 'Pause narration' : ended ? 'Replay narration for this step' : 'Play narration for this step');
+  const d = loadedFor === state.step && isFinite(audio.duration) ? audio.duration : 0;
+  $('meter').style.width = d ? (audio.currentTime / d * 100) + '%' : '0';
+  $('time').textContent = d ? fmt(audio.currentTime) + ' / ' + fmt(d) : state.narration ? '0:00' : 'Off';
+  $('audioBox').classList.toggle('off', !state.narration);
+}
+function playClip() {          // only ever called from a click or key press
+  if (loadedFor !== state.step) { audio.src = clipFor(state.step); loadedFor = state.step; }
+  audio.currentTime = 0;
+  const p = audio.play(); if (p && p.catch) p.catch(() => audioUi());
+}
+function stopClip() { audio.pause(); audioUi(); }
+['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata'].forEach(e => audio.addEventListener(e, audioUi));
+$('play').addEventListener('click', () => {
+  if (!state.narration) setNarration(true, false);
+  if (loadedFor === state.step && !audio.paused && !audio.ended) audio.pause();
+  else if (loadedFor === state.step && audio.paused && !audio.ended && audio.currentTime > 0) audio.play().catch(() => {});
+  else playClip();
+});
+function setNarration(on, play) {
+  state.narration = on;
+  $('narration').setAttribute('aria-checked', String(on)); $('narrationState').textContent = on ? 'On' : 'Off';
+  try { localStorage.setItem('tlm-tour-narration', on ? 'on' : 'off'); } catch (e) {}
+  if (!on) stopClip(); else if (play) playClip();
+  audioUi();
+}
+$('narration').addEventListener('click', () => setNarration(!state.narration, true));
+
+// ---------------------------------------------------------------- steps
+function el(tag, props, ...kids) { const n = Object.assign(document.createElement(tag), props || {}); n.append(...kids); return n; }
+function show() {
+  const s = STEPS[state.step], n = STEPS.length;
+  $('kick').textContent = s.kicker; $('count').textContent = 'Step ' + (state.step + 1) + ' of ' + n; $('title').textContent = s.title;
+  $('body').replaceChildren(...s.body.map(t => el('p', { textContent: t })));
+  $('parts').replaceChildren(...s.parts.map(p => {
+    const b = el('button', { type: 'button' }, el('span', { className: 'refs' }, ...(p.refs[0] === 'H' ? ['H1–H4'] : p.refs[0] === 'ANT' ? ['Edge'] : p.refs).map(r => el('span', { textContent: r }))),
+      el('span', {}, el('span', { className: 'name', textContent: p.name }), el('span', { className: 'role', textContent: p.role })));
+    b.dataset.refs = p.refs.join(',');
+    const on = () => { hoverRefs = p.refs; requestDraw(); }, off = () => { hoverRefs = null; requestDraw(); };
+    b.addEventListener('mouseenter', on); b.addEventListener('mouseleave', off); b.addEventListener('focus', on); b.addEventListener('blur', off);
+    b.addEventListener('click', () => setFocus(p.refs));
+    return el('li', {}, b);
+  }));
+  $('parts').hidden = !s.parts.length;
+  $('sections').hidden = $('howto').hidden = state.step !== 0;
+  $('ghostNote').hidden = !s.ghost;
+  $('stageNote').textContent = state.step === 0 ? "Click any part to jump to its explanation. Drawing rebuilt from the design's placement data; copper traces are not shown."
+    : s.parts.length > 1 ? 'Pick a row in the list to light up a single part.' : '';
+  $('prev').disabled = state.step === 0;
+  $('nextLabel').textContent = state.step === n - 1 ? 'Start over' : 'Next';
+  document.querySelectorAll('.dot').forEach((d, i) => { d.classList.toggle('now', i === state.step); d.classList.toggle('done', i < state.step); d.setAttribute('aria-current', i === state.step ? 'step' : 'false'); });
+  $('panel').scrollTop = 0;
+  hoverRefs = null; frame(); requestDraw(); audioUi();
+}
+function go(i, fromUser) {
+  i = Math.max(0, Math.min(STEPS.length - 1, i));
+  if (i === state.step) return;
+  state.step = i; clearTimeout(focusTimer); focus = null;
+  audio.pause(); loadedFor = -1; audio.removeAttribute('src');
+  show();
+  if (fromUser && state.narration) playClip();
+}
+$('next').addEventListener('click', () => go(state.step === STEPS.length - 1 ? 0 : state.step + 1, true));
+$('prev').addEventListener('click', () => go(state.step - 1, true));
+document.addEventListener('keydown', ev => {
+  if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+  if (ev.key === 'ArrowRight') { ev.preventDefault(); if (state.step < STEPS.length - 1) go(state.step + 1, true); }
+  else if (ev.key === 'ArrowLeft') { ev.preventDefault(); if (state.step > 0) go(state.step - 1, true); }
+  else if (ev.key === 'Home') go(0, true); else if (ev.key === 'End') go(STEPS.length - 1, true);
+});
+
+// rail of steps grouped by section, and the section shortcuts on the first stop
+(function buildRail() {
+  const groups = [];
+  STEPS.forEach((s, i) => { const g = groups[groups.length - 1]; if (g && g.name === s.kicker) g.steps.push(i); else groups.push({ name: s.kicker, steps: [i] }); });
+  $('rail').replaceChildren(...groups.map(g => el('div', { className: 'grp' }, el('span', { textContent: g.name }),
+    el('div', {}, ...g.steps.map(i => { const d = el('button', { className: 'dot', type: 'button', title: (i + 1) + '. ' + STEPS[i].title }); d.setAttribute('aria-label', 'Step ' + (i + 1) + ': ' + STEPS[i].title); d.addEventListener('click', () => go(i, true)); return d; })))));
+  const blurb = { Power: '24 V in, protection, and the 5 V and 3.3 V supplies', Processor: 'The radio module, its buttons and the USB port', Sensor: 'From the screw terminal to the measurement chip', Extras: 'Status lights and mounting holes' };
+  $('sections').replaceChildren(...groups.filter(g => blurb[g.name]).map(g => { const b = el('button', { type: 'button' }, el('b', { textContent: g.name + ' · ' + g.steps.length + ' stops' }), el('span', { textContent: blurb[g.name] })); b.addEventListener('click', () => go(g.steps[0], true)); return el('li', {}, b); }));
+})();
+
+// ---------------------------------------------------------------- start
+function start(saved) {
+  if (saved && Number.isInteger(saved.step)) state.step = Math.max(0, Math.min(STEPS.length - 1, saved.step));
+  if (saved && typeof saved.narration === 'boolean') state.narration = saved.narration;
+  $('narration').setAttribute('aria-checked', String(state.narration)); $('narrationState').textContent = state.narration ? 'On' : 'Off';
+  show();
+  Promise.all([loadView('normal', 'board'), loadView('seethrough', 'board-seethrough')]).then(() => {
+    ready = true; $('still').hidden = true; canvas.hidden = false; frame(); draw();
+  }).catch(() => { $('stageNote').textContent = 'The interactive drawing could not load, so parts will not light up. The explanations and narration still work.'; });
+}
+window.claude?.hot?.snapshot?.(() => ({ step: state.step, narration: state.narration }));
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>

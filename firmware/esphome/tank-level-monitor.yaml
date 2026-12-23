@@ -1,0 +1,188 @@
+# Tank Level Monitor rev 1.0 - ESP32-H2 Zigbee, 4-20 mA loop on an ADS1115
+#
+# Zigbee only: no Wi-Fi, so there are no OTA updates. Flash over the board's USB-C port.
+# The same firmware works on every board; calibration is set from Home Assistant.
+#
+# Exposed over Zigbee:
+#   Tank level     0-100 %, scaled between "Empty current" and "Full current"
+#   Loop current   raw sensor current in mA (4 mA = sensor zero, 20 mA = sensor full scale)
+#   Sensor fault   on when the loop is open/disconnected (< 3.6 mA) or shorted (> 21 mA)
+#   Empty current  mA reading that means 0 %   (default 4.00)
+#   Full current   mA reading that means 100 % (default 20.00) - set this to the
+#                  "Loop current" value you see when the tank is full
+#
+# On the board:
+#   STAT LED   blinking = looking for a Zigbee network, solid = joined
+#   PAIR       hold 5 s to leave the network and start pairing again
+#   RESET      reboot
+
+substitutions:
+  name: tank-level-monitor
+  friendly_name: Tank Level Monitor
+  shunt_ohms: "100.0"       # R1, 0.1 % shunt
+  fault_low_ma: "3.6"       # below this the loop is open or the sensor is unpowered
+  fault_high_ma: "21.0"     # above this the loop is shorted or the sensor has failed
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  comment: ESP32-H2 Zigbee 4-20 mA tank level monitor, rev 1.0 board
+  on_boot:
+    then:
+      - light.turn_on:
+          id: status_led
+          effect: searching
+
+esp32:
+  variant: esp32h2
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+  level: INFO
+
+zigbee:
+  id: zb
+  router: true                      # always powered, so it also extends the mesh
+  power_source: MAINS_SINGLE_PHASE
+  on_join:
+    then:
+      - light.turn_on:
+          id: status_led
+          effect: none
+      - logger.log:
+          format: "Zigbee: %s the network"
+          args: ['x ? "joined" : "rejoined"']
+
+i2c:
+  sda: GPIO5
+  scl: GPIO10
+  frequency: 100kHz
+
+ads1115:
+  - id: adc
+    address: 0x48
+
+sensor:
+  # Voltage across the 100 ohm shunt. Sampled once a second; the median of each
+  # 30 s block goes out, so pump noise and single bad samples are dropped.
+  - platform: ads1115
+    ads1115_id: adc
+    id: shunt_voltage
+    multiplexer: A0_GND
+    gain: 4.096
+    update_interval: 1s
+    filters:
+      - median:
+          window_size: 30
+          send_every: 30
+          send_first_at: 5
+
+  - platform: copy
+    source_id: shunt_voltage
+    id: loop_current
+    name: Loop current
+    unit_of_measurement: mA
+    device_class: current
+    state_class: measurement
+    accuracy_decimals: 2
+    filters:
+      - lambda: return x * 1000.0f / ${shunt_ohms};
+
+  - platform: copy
+    source_id: loop_current
+    id: tank_level
+    name: Tank level
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      # During a fault nothing is published, so the last good level stays put
+      # and "Sensor fault" tells you why it stopped moving.
+      - lambda: |-
+          if (std::isnan(x) || x < ${fault_low_ma} || x > ${fault_high_ma}) return {};
+          float empty = id(empty_current).state;
+          float full = id(full_current).state;
+          if (std::isnan(empty) || std::isnan(full) || full - empty < 0.5f) return {};
+          float pct = (x - empty) / (full - empty) * 100.0f;
+          if (pct < 0.0f) pct = 0.0f;
+          if (pct > 100.0f) pct = 100.0f;
+          return pct;
+
+number:
+  - platform: template
+    id: empty_current
+    name: Empty current
+    unit_of_measurement: mA
+    entity_category: config
+    mode: box
+    min_value: 3.5
+    max_value: 12.0
+    step: 0.01
+    initial_value: 4.0
+    optimistic: true
+    restore_value: true
+
+  - platform: template
+    id: full_current
+    name: Full current
+    unit_of_measurement: mA
+    entity_category: config
+    mode: box
+    min_value: 5.0
+    max_value: 21.0
+    step: 0.01
+    initial_value: 20.0
+    optimistic: true
+    restore_value: true
+
+binary_sensor:
+  - platform: template
+    id: sensor_fault
+    name: Sensor fault
+    device_class: problem
+    lambda: |-
+      if (!id(loop_current).has_state()) return {};
+      float ma = id(loop_current).state;
+      return std::isnan(ma) || ma < ${fault_low_ma} || ma > ${fault_high_ma};
+
+  # BOOT / PAIR button (10k pull-up on the board, pressed = low)
+  - platform: gpio
+    id: pair_button
+    pin:
+      number: GPIO9
+      mode: INPUT
+      inverted: true
+      ignore_strapping_warning: true
+    filters:
+      - delayed_on: 30ms
+    on_multi_click:
+      - timing:
+          - ON for at least 5s
+        then:
+          - logger.log: "PAIR held 5 s: leaving the Zigbee network"
+          - light.turn_on:
+              id: status_led
+              effect: searching
+          - zigbee.factory_reset:
+
+output:
+  - platform: gpio
+    id: status_led_output
+    pin: GPIO4
+
+light:
+  - platform: binary
+    id: status_led
+    output: status_led_output
+    restore_mode: ALWAYS_OFF
+    effects:
+      - strobe:
+          name: searching
+          colors:
+            - state: true
+              duration: 250ms
+            - state: false
+              duration: 750ms

@@ -1,0 +1,17 @@
+partdown 2
+part "M3 pan-head screw" {
+  bought
+  designation "M3 x {length} pan-head machine screw"
+  material "304 stainless"
+  color "#b9bcc2"
+
+  param length: length = 6 in 4..20 "Length"
+
+  sketch head_plan on xy { head_round = circle(d: 5.6) }
+  head = extrude(head_plan, 2.4)
+  head_edge = fillet(edges(head.end, head.sides), 0.8)
+  sketch shank_plan on xy { shank_round = circle(d: 3) }
+  shank = extrude(shank_plan, length, down: true)
+
+  frame under_head = place(origin: [0, 0, 0], z: [0, 0, -1], x: [1, 0, 0])
+}

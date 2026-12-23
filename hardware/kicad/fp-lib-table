@@ -1,0 +1,3 @@
+(fp_lib_table
+  (lib (name "tlm")(type "KiCad")(uri "${KIPRJMOD}/tlm.pretty")(options "")(descr "Project footprints"))
+)

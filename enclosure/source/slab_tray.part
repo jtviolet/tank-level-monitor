@@ -1,0 +1,122 @@
+partdown 2
+part "Tray" {
+  material "PLA"
+  color "#f1f1ee"
+  // why: three walls make the 2 mm sides solid plastic; fine layers keep the outside smooth
+  made by print(walls: 3, infill: 20, layer: 0.16)
+  or made by print(walls: 3, infill: 20), material "PETG"
+  or made by print(process: "SLS"), material "PA12"
+
+  // rough: the sensor cable's diameter is a guess
+  param cable_d: length = 7 in 5..9 "Sensor cable diameter"
+  // rough: the light fibre's diameter is a guess
+  param fibre_d: length = 1.5 in 0.75..2 "Light fibre diameter"
+  // rough: the DC plug's body diameter is a guess
+  param plug_d: length = 10 in 8..11 "DC plug body diameter"
+  param peg_d: length = 2.8 in 2.6..3.1 "Board locating peg diameter"
+  let cable_z = 3.4 + cable_d / 2
+
+  // Outside shape, with a plain flat back
+  sketch outer_plan on xy { outline = polygon([[-32.4, 49.6], [32.4, 49.6], [32.4, -26], [-32.4, -26]], corner: [7, 7, 7, 7]) }
+  body = extrude(outer_plan, 24)
+  // Softens the back edge
+  back_edge = chamfer(edges(body.start, body.sides), 1)
+  // Room for the board and the wiring, leaving a 2.4 mm back
+  sketch pocket_plan on xy(24) { pocket = polygon([[-30.4, 47.6], [30.4, 47.6], [30.4, -24], [-30.4, -24]], corner: [5, 5, 5, 5]) }
+  hollow = cut(pocket_plan, depth: 21.6)
+
+  // Solid corner that the plug tunnel runs through
+  sketch block_plan on xy(2.4) {
+    inside = polygon([[-30.4, 47.6], [30.4, 47.6], [30.4, -24], [-30.4, -24]], corner: [5, 5, 5, 5])
+    block = inside & rect(21.25, 24.6, center: [-20.375, -12.7])
+  }
+  tunnel_block = extrude(block_plan, 21.6)
+  let tunnel_r = (plug_d + 2.5) / 2
+  let tunnel_shoulder = tunnel_r / sqrt(2)
+  let tunnel_apex = 14.95 + tunnel_r * sqrt(2)
+  let tunnel_top = 21.7
+  // Tunnel for the plug, with a peaked roof that prints without support
+  // why: the tray carries the tunnel's roof, so a tug on the power cord never pushes on the snap-in cap
+  sketch tunnel_plan on xz(26) {
+    bore = circle(d: plug_d + 2.5, center: [-18, 14.95]) + polygon([[-18 - tunnel_shoulder, 14.95 + tunnel_shoulder], [-18 + tunnel_shoulder, 14.95 + tunnel_shoulder], [-18 + tunnel_apex - tunnel_top, tunnel_top], [-18 - tunnel_apex + tunnel_top, tunnel_top]])
+  }
+  tunnel = cut(tunnel_plan, depth: 24.8)
+  // Flared mouth, so the plug finds the tunnel without looking
+  sketch flare_plan on xy(14.95) { cone = polygon([[-18, -26.2], [-18 + plug_d / 2 + 2.35, -26.2], [-18 + plug_d / 2 + 1.25, -24], [-18, -24]]) }
+  flare = cut(flare_plan, axis: y, at: -18)
+
+  // Four posts hold the board 5.6 mm off the back, clear of the wall for the antenna
+  sketch post_plan on xy(2.4) { rounds = repeat(circle(d: 7), at: [[-26.5, 41.5], [26.5, 41.5], [-26.5, 3.5], [26.5, 3.5]]) }
+  posts = extrude(post_plan, 5.6)
+  frame board_seat = place(origin: [0, 0, 8], z: [0, 0, 1], x: [1, 0, 0])
+  // Two posts carry a peg that stands up through the board's mounting hole, so the board drops on and stays put with no screws in
+  // why: a peg and a screw can't share one 3.2 mm hole, so two opposite corners get pegs and the other two keep their screws
+  // why: 0.4 mm under the hole, so the board still drops on when the print comes out a little fat
+  sketch peg_plan on xy(8) { peg_rounds = repeat(circle(d: peg_d), at: [[-26.5, 41.5], [26.5, 3.5]]) }
+  pegs = extrude(peg_plan, 2.4)
+  // Tapered tips, so the holes find the pegs without looking
+  peg_tips = chamfer(edges(pegs.end, pegs.sides), 0.6)
+  // Pilot holes for the two M3 x 6 screws, by the power jack and at the opposite corner
+  post_holes = hole(board_seat, at: [[26.5, 41.5], [-26.5, 3.5]], d: 2.7, depth: 6.5)
+
+  // why: the USB-C socket overhangs the board, so it needs this slot to drop in from the front
+  sketch usb_relief_plan on xy(24) { relief = rect(0.8, 9.9, center: [30.6, 18.95]) }
+  usb_relief = cut(usb_relief_plan, depth: 15)
+  // Shallow dish so the plug's grip seats closer to the socket
+  sketch usb_dish_plan on yz(32.4) { dish = slot(from: [16, 11.2], to: [21.9, 11.2], width: 7.6) }
+  usb_dish = cut(usb_dish_plan, depth: 0.6)
+  // Opening matched to the USB-C socket's shell, 0.18 mm clear all round
+  sketch usb_port_plan on yz(32.4) { port = rect(9.3, 3.6, center: [18.95, 11.2], corner: 1.7) }
+  usb_port = cut(usb_port_plan, depth: 1.6)
+
+  frame fibre_side = place(origin: [32.4, 33, 11.2], z: [1, 0, 0], x: [0, 1, 0])
+  // One hole per LED for a light fibre, on the same line as the USB-C port
+  fibre_holes = hole(fibre_side, at: [[-3, 0], [0, 0], [3, 0]], d: fibre_d + 0.2, depth: 2.3)
+
+  frame jack_face = place(origin: [-18, -1.2, 14.95], z: [0, -1, 0], x: [1, 0, 0])
+  // why: a little wider than the plug's body, so the plug seats on the jack itself and loses no depth
+  jack_port = hole(jack_face, at: [0, 0], d: plug_d + 0.6, depth: 1)
+
+  frame cable_entry = place(origin: [8, -26, cable_z], z: [0, -1, 0], x: [1, 0, 0])
+  // The sensor cable comes in from below
+  // why: the bevelled mouth keeps the cable from kinking on a sharp edge
+  cable_hole = hole(cable_entry, at: [0, 0], d: cable_d + 0.6, depth: 2.3, countersink_d: cable_d + 2.2)
+  // Cradle under the cable; the saddle screws down onto it so the board never carries the probe
+  sketch cradle_plan on xy(2.4) { pad = rect(22, 10, center: [8, -15]) }
+  cradle = extrude(cradle_plan, cable_z - 2.6)
+  // why: half a millimetre under the cable's size, so the clamp grips it
+  sketch groove_plan on xz(20) { trough = circle(d: cable_d - 0.5, center: [8, cable_z]) }
+  groove = cut(groove_plan, depth: 10)
+  frame clamp_seat = place(origin: [8, -15, cable_z], z: [0, 0, 1], x: [1, 0, 0])
+  // Pilot holes for the saddle's two M3 x 10 screws
+  clamp_holes = hole(clamp_seat, at: [[-7, 0], [7, 0]], d: 2.7, depth: cable_z - 1)
+
+  // Pockets in the top wall for the cap's two hooks
+  sketch hook_plan on xz(-47.5) { catches = rect(10.6, 2.2, center: [-15, 20.9]) + rect(10.6, 2.2, center: [15, 20.9]) }
+  hook_pockets = cut(hook_plan, depth: 1.2)
+
+  // Two catches for the cap's snap arms: one on the right wall, one on the side of the plug tunnel
+  // why: sloped 45 degrees underneath, so they print without support and let the cap pop off when pried
+  // why: they stop 3.5 mm below the board's edge, so the board still drops straight in
+  sketch catch_plan on xz(3.5) {
+    right_catch = polygon([[30.6, 7.8], [29.25, 9.15], [29.25, 10.15], [30.6, 10.15]])
+    left_catch = polygon([[-9.95, 7.8], [-8.6, 9.15], [-8.6, 10.15], [-9.95, 10.15]])
+  }
+  catches = extrude(catch_plan, 15)
+  // Thicker wall behind the pry notch, sloped underneath so it prints without support
+  sketch pry_pad_plan on yz(-1) { pad = polygon([[-24.2, 17.7], [-22.8, 19.1], [-22.8, 24], [-24.2, 24]]) }
+  pry_pad = extrude(pry_pad_plan, 18)
+  // Notch under the cap's bottom edge for a fingernail or a flat screwdriver, to pop the cap off
+  sketch pry_plan on xz(26) { nail_slot = slot(from: [2.1, 23.2], to: [13.9, 23.2], width: 2.2) }
+  pry_notch = cut(pry_plan, depth: 1.5)
+
+  // Thin step under the cap, which reads as a shadow line around the front
+  sketch gap_plan on xy(24) {
+    edge = polygon([[-32.4, 49.6], [32.4, 49.6], [32.4, -26], [-32.4, -26]], corner: [7, 7, 7, 7])
+    rim = edge - offset(edge, -0.6)
+  }
+  shadow_gap = cut(gap_plan, depth: 0.6)
+
+  frame back = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(body.start, at: [0, 0])
+}

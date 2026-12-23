@@ -1,0 +1,27 @@
+partdown 2
+part "Cable saddle" {
+  material "PLA"
+  color "#f1f1ee"
+  // why: near solid, since the two screws bend it over the cable
+  made by print(walls: 4, infill: 40, layer: 0.16)
+  or made by print(walls: 4, infill: 40), material "PETG"
+  or made by print(process: "SLS"), material "PA12"
+
+  // why: follows the tray's cable size, so the two halves of the clamp always match
+  use tray = part("slab_tray.part")
+  let cable_d = tray.cable_d
+  let cable_z = 3.4 + cable_d / 2
+
+  // Bar that presses the cable into the tray's cradle
+  sketch saddle_plan on xy(cable_z) { bar = rect(21.2, 10, center: [8, -15], corner: 1) }
+  saddle = extrude(saddle_plan, cable_d / 2 + 2)
+  // why: half a millimetre under the cable's size, so the clamp grips it
+  sketch groove_plan on xz(20) { trough = circle(d: cable_d - 0.5, center: [8, cable_z]) }
+  groove = cut(groove_plan, depth: 10)
+  // Clearance holes for two M3 x 10 pan-head screws
+  screw_holes = hole(saddle.end, at: [[1, -15], [15, -15]], d: 3.4)
+
+  frame datum = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame screw_seats = axis(screw_holes, at: saddle.end)
+  frame print_bed = place(saddle.end, at: [8, -15])
+}

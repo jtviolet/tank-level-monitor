@@ -1,0 +1,50 @@
+partdown 2
+part "Front cap" {
+  material "PLA"
+  color "#f1f1ee"
+  // why: printed solid so no infill pattern shows through the white face, and the snap arms have solid roots
+  made by print(walls: 3, infill: 100, layer: 0.16)
+  or made by print(walls: 3, infill: 20), material "PETG"
+  or made by print(process: "SLS"), material "PA12"
+
+  param face_t: length = 2 in 1.6..3 "Face thickness"
+  param pin_d: length = 1.8 in 1.4..2.4 "Paperclip hole diameter"
+
+  // Flat, unbroken front, the same outline as the tray
+  sketch face_plan on xy(24) { outline = polygon([[-32.4, 49.6], [32.4, 49.6], [32.4, -26], [-32.4, -26]], corner: [7, 7, 7, 7]) }
+  face = extrude(face_plan, face_t)
+  // why: a small bevel, since this face prints on the bed and a round edge would print rough
+  front_edge = chamfer(edges(face.end, face.sides), 0.6)
+  // Rails that centre the cap inside the tray's walls, 0.2 mm clear
+  sketch rail_plan on xy(20) {
+    inner = polygon([[-30.4, 47.6], [30.4, 47.6], [30.4, -24], [-30.4, -24]], corner: [5, 5, 5, 5])
+    band = offset(inner, -0.2) - offset(inner, -1.7)
+    zone = rect(70, 46, center: [0, 27])
+    // why: two short rails against the bottom wall keep the cap from sliding down off its top hooks, now that no screw holds it
+    low_zone = rect(7, 6, center: [-5.5, -22]) + rect(7, 6, center: [21.5, -22])
+    strip = band & (zone + low_zone)
+  }
+  rails = extrude(rail_plan, 4.2)
+  // Two hooks catch under the tray's top wall
+  sketch hook_plan on xz(-48.4) { tabs = rect(10, 1.6, center: [-15, 20.8]) + rect(10, 1.6, center: [15, 20.8]) }
+  hooks = extrude(hook_plan, 1.4)
+  // Two springy arms snap under the tray's catches and hold the bottom of the cap shut, with no screw
+  // why: 1.4 mm thick and about 15 mm long, so each bends 0.55 mm without overstretching the plastic across its layers
+  // why: the slopes let the cap click in when pressed and pop off when its bottom edge is pried
+  // rough: the grip is sized by hand, about 10 N to pop the cap; it has not been printed
+  sketch arm_plan on xz(5) {
+    right_arm = polygon([[26.4, 24.3], [30.2, 24.3], [30.2, 24], [29, 22.8], [29, 9.25], [29.8, 8.45], [29.8, 7.85], [29, 6.46], [29, 6], [27.6, 6], [27.6, 22.8], [26.4, 24]])
+    left_arm = polygon([[-5.75, 24.3], [-9.55, 24.3], [-9.55, 24], [-8.35, 22.8], [-8.35, 9.25], [-9.15, 8.45], [-9.15, 7.85], [-8.35, 6.46], [-8.35, 6], [-6.95, 6], [-6.95, 22.8], [-5.75, 24]])
+  }
+  snap_arms = extrude(arm_plan, 12)
+
+  // Guide tubes reach down to just above the RESET (left) and PAIR (right) buttons
+  // rough: the buttons are taken as 1.5 mm tall; the tubes stop 1.5 mm above them
+  sketch guide_plan on xy(12.6) { tubes = circle(d: 4.4, center: [-23.5, 34.8]) + circle(d: 4.4, center: [14, 34.8]) }
+  guides = extrude(guide_plan, 11.6)
+  // Paperclip holes through the front, down each tube
+  pinholes = hole(face.end, at: [[-23.5, 34.8], [14, 34.8]], d: pin_d)
+
+  frame datum = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(face.end, at: [0, 0])
+}
